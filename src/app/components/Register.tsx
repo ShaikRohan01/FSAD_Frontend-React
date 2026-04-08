@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Button } from '@/app/components/ui/button';
-import { Input } from '@/app/components/ui/input';
-import { Label } from '@/app/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/app/components/ui/card';
-import { Alert, AlertDescription } from '@/app/components/ui/alert';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/app/components/ui/select';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { Alert, AlertDescription } from './ui/alert';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { useAuth } from '../contexts/AuthContext';
 import { BookOpen, Mail, Lock, User } from 'lucide-react';
 
@@ -16,7 +16,7 @@ const Register: React.FC = () => {
     email: '',
     password: '',
     confirmPassword: '',
-    role: '',
+    role: '' as 'STUDENT' | 'EDUCATOR' | '',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -24,22 +24,27 @@ const Register: React.FC = () => {
   const navigate = useNavigate();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({
-      ...formData,
+    setFormData((prev) => ({
+      ...prev,
       [e.target.name]: e.target.value,
-    });
+    }));
   };
 
   const handleRoleChange = (value: string) => {
-    setFormData({
-      ...formData,
-      role: value,
-    });
+    setFormData((prev) => ({
+      ...prev,
+      role: value as 'STUDENT' | 'EDUCATOR',
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (!formData.role) {
+      setError('Please select a role');
+      return;
+    }
 
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match');
@@ -54,10 +59,20 @@ const Register: React.FC = () => {
     setLoading(true);
 
     try {
-      await register(formData.name, formData.email, formData.password, formData.role);
-      navigate('/login');
-    } catch (err) {
-      setError('Registration failed. Please try again.');
+      const user = await register(
+        formData.name,
+        formData.email,
+        formData.password,
+        formData.role
+      );
+
+      if (user.role === 'EDUCATOR') {
+        navigate('/educator-dashboard');
+      } else {
+        navigate('/student-dashboard');
+      }
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -123,7 +138,7 @@ const Register: React.FC = () => {
 
               <div className="space-y-2">
                 <Label htmlFor="role">Role</Label>
-                <Select onValueChange={handleRoleChange} required>
+                <Select onValueChange={handleRoleChange}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select your role" />
                   </SelectTrigger>

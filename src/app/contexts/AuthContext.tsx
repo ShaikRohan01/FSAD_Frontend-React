@@ -1,30 +1,28 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { authAPI } from '../services/api';
 
 interface User {
-  id: number;
+  token: string;
   name: string;
   email: string;
-  role: string;
+  role: 'STUDENT' | 'EDUCATOR';
 }
 
 interface AuthContextType {
   user: User | null;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string, role: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    role: 'STUDENT' | 'EDUCATOR'
+  ) => Promise<User>;
   logout: () => void;
   isAuthenticated: boolean;
   loading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-};
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -35,65 +33,46 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check if user is logged in on app start
-    const token = localStorage.getItem('token');
-    const userData = localStorage.getItem('user');
+    const storedUser = localStorage.getItem('user');
 
-    if (token && userData) {
-      setUser(JSON.parse(userData));
+    if (storedUser) {
+      setUser(JSON.parse(storedUser));
     }
+
     setLoading(false);
   }, []);
 
-  const login = async (email: string, password: string) => {
-    try {
-      const response = await fetch('http://localhost:8080/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password }),
-      });
+  const login = async (email: string, password: string): Promise<User> => {
+    const response = await authAPI.login({ email, password });
+    const userData: User = response.data;
 
-      if (!response.ok) {
-        throw new Error('Login failed');
-      }
+    localStorage.setItem('token', userData.token);
+    localStorage.setItem('user', JSON.stringify(userData));
+    setUser(userData);
 
-      const data = await response.json();
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify({
-        id: data.id,
-        name: data.name,
-        email: data.email,
-        role: data.role,
-      }));
-      setUser({
-        id: data.id,
-        name: data.name,
-        email: data.email,
-        role: data.role,
-      });
-    } catch (error) {
-      throw error;
-    }
+    return userData;
   };
 
-  const register = async (name: string, email: string, password: string, role: string) => {
-    try {
-      const response = await fetch('http://localhost:8080/api/auth/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ name, email, password, role }),
-      });
+  const register = async (
+    name: string,
+    email: string,
+    password: string,
+    role: 'STUDENT' | 'EDUCATOR'
+  ): Promise<User> => {
+    const response = await authAPI.register({
+      name,
+      email,
+      password,
+      role,
+    });
 
-      if (!response.ok) {
-        throw new Error('Registration failed');
-      }
-    } catch (error) {
-      throw error;
-    }
+    const userData: User = response.data;
+
+    localStorage.setItem('token', userData.token);
+    localStorage.setItem('user', JSON.stringify(userData));
+    setUser(userData);
+
+    return userData;
   };
 
   const logout = () => {
@@ -102,18 +81,28 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setUser(null);
   };
 
-  const value = {
-    user,
-    login,
-    register,
-    logout,
-    isAuthenticated: !!user,
-    loading,
-  };
-
   return (
-    <AuthContext.Provider value={value}>
+    <AuthContext.Provider
+      value={{
+        user,
+        login,
+        register,
+        logout,
+        isAuthenticated: !!user,
+        loading,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
+};
+
+export const useAuth = (): AuthContextType => {
+  const context = useContext(AuthContext);
+
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+
+  return context;
 };

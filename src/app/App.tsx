@@ -1,12 +1,13 @@
 import React, { useState } from "react";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { motion, AnimatePresence } from "motion/react";
-import { 
-  BookOpen, 
-  Users, 
-  FileText, 
-  UploadCloud, 
+import {
+  BookOpen,
+  Users,
+  FileText,
+  UploadCloud,
   Trophy,
   Calendar,
   MessageSquare,
@@ -28,6 +29,9 @@ import { EducatorDashboard } from "./components/EducatorDashboard";
 import { NotificationPanel } from "./components/NotificationPanel";
 import { LiveSessionModal } from "./components/LiveSessionModal";
 import { AchievementPopup } from "./components/AchievementPopup";
+import Login from "./components/Login";
+import Register from "./components/Register";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
 
 interface Achievement {
   id: number;
@@ -37,91 +41,41 @@ interface Achievement {
   unlocked: boolean;
 }
 
-export default function OnlineCourseManagementSystem() {
-  const [role, setRole] = useState("student");
+const AppContent: React.FC = () => {
+  const { isAuthenticated, user, loading } = useAuth();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showLiveSession, setShowLiveSession] = useState(false);
   const [achievement, setAchievement] = useState<Achievement | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [courses, setCourses] = useState([
-    { 
-      id: 1, 
-      title: "React for Beginners", 
-      progress: 60, 
-      instructor: "Dr. Sarah Johnson",
-      students: 245,
-      rating: 4.8,
-      modules: 12,
-      duration: "8 weeks",
-      thumbnail: "https://images.unsplash.com/photo-1633356122544-f134324a6cee?w=400",
-      category: "Web Development",
-      level: "Beginner",
-      nextLesson: "Hooks Deep Dive"
-    },
-    { 
-      id: 2, 
-      title: "Advanced JavaScript", 
-      progress: 30,
-      instructor: "Prof. Michael Chen",
-      students: 189,
-      rating: 4.9,
-      modules: 15,
-      duration: "10 weeks",
-      thumbnail: "https://images.unsplash.com/photo-1627398242454-45a1465c2479?w=400",
-      category: "Programming",
-      level: "Advanced",
-      nextLesson: "Async Patterns"
-    },
-    { 
-      id: 3, 
-      title: "UI/UX Design Masterclass", 
-      progress: 85,
-      instructor: "Emma Williams",
-      students: 312,
-      rating: 4.7,
-      modules: 10,
-      duration: "6 weeks",
-      thumbnail: "https://images.unsplash.com/photo-1561070791-2526d30994b5?w=400",
-      category: "Design",
-      level: "Intermediate",
-      nextLesson: "Final Project"
-    },
-  ]);
 
-  const [notifications, setNotifications] = useState([
-    { id: 1, type: "assignment", message: "New assignment in React for Beginners", time: "5 min ago", unread: true },
-    { id: 2, type: "live", message: "Live session starts in 30 minutes", time: "20 min ago", unread: true },
-    { id: 3, type: "grade", message: "Your JavaScript quiz has been graded", time: "1 hour ago", unread: false },
-  ]);
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+  }
 
-  const [achievements, setAchievements] = useState([
-    { id: 1, name: "First Steps", icon: "🎯", description: "Completed your first lesson", unlocked: true },
-    { id: 2, name: "Speed Learner", icon: "⚡", description: "Completed 5 lessons in one day", unlocked: true },
-    { id: 3, name: "Perfect Score", icon: "🏆", description: "Scored 100% on a quiz", unlocked: false },
-    { id: 4, name: "Social Butterfly", icon: "💬", description: "Posted 10 discussion comments", unlocked: true },
-  ]);
-
-  const handleRoleSwitch = (newRole: string) => {
-    setRole(newRole);
-    toast.success(`Switched to ${newRole} view`);
-  };
-
-  const unreadCount = notifications.filter(n => n.unread).length;
+  if (!isAuthenticated) {
+    return (
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
 
   return (
     <DndProvider backend={HTML5Backend}>
       <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50">
         <Toaster position="top-right" richColors />
-        
+
         {/* Header */}
-        <motion.header 
+        <motion.header
           initial={{ y: -100 }}
           animate={{ y: 0 }}
           className="sticky top-0 z-50 bg-white/80 backdrop-blur-lg border-b border-gray-200 shadow-sm"
         >
           <div className="max-w-7xl mx-auto px-6 py-4">
             <div className="flex items-center justify-between">
-              <motion.div 
+              <motion.div
                 className="flex items-center gap-3"
                 whileHover={{ scale: 1.02 }}
               >
@@ -154,6 +108,12 @@ export default function OnlineCourseManagementSystem() {
               </div>
 
               <div className="flex items-center gap-3">
+                {/* User Info */}
+                <div className="text-right">
+                  <p className="text-sm font-medium">{user?.name}</p>
+                  <p className="text-xs text-gray-500 capitalize">{user?.role.toLowerCase()}</p>
+                </div>
+
                 {/* Notifications */}
                 <motion.button
                   whileHover={{ scale: 1.1 }}
@@ -162,15 +122,13 @@ export default function OnlineCourseManagementSystem() {
                   className="relative p-2 hover:bg-gray-100 rounded-full transition-colors"
                 >
                   <Bell className="w-6 h-6 text-gray-600" />
-                  {unreadCount > 0 && (
-                    <motion.span
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-semibold"
-                    >
-                      {unreadCount}
-                    </motion.span>
-                  )}
+                  <motion.span
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-semibold"
+                  >
+                    3
+                  </motion.span>
                 </motion.button>
 
                 {/* Live Session */}
@@ -185,33 +143,19 @@ export default function OnlineCourseManagementSystem() {
                   <span className="w-2 h-2 bg-white rounded-full animate-pulse" />
                 </motion.button>
 
-                {/* Role Switch */}
-                <div className="flex gap-2 bg-gray-100 p-1 rounded-full">
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => handleRoleSwitch("student")}
-                    className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                      role === "student"
-                        ? "bg-white text-indigo-600 shadow-sm"
-                        : "text-gray-600 hover:text-gray-900"
-                    }`}
-                  >
-                    Student
-                  </motion.button>
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => handleRoleSwitch("educator")}
-                    className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                      role === "educator"
-                        ? "bg-white text-purple-600 shadow-sm"
-                        : "text-gray-600 hover:text-gray-900"
-                    }`}
-                  >
-                    Educator
-                  </motion.button>
-                </div>
+                {/* Logout */}
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    window.location.href = '/login';
+                  }}
+                  className="px-4 py-2 bg-gray-100 text-gray-700 rounded-full hover:bg-gray-200 transition-colors text-sm font-medium"
+                >
+                  Logout
+                </motion.button>
               </div>
             </div>
           </div>
@@ -220,19 +164,15 @@ export default function OnlineCourseManagementSystem() {
         {/* Main Content */}
         <main className="max-w-7xl mx-auto px-6 py-8">
           <AnimatePresence mode="wait">
-            {role === "student" ? (
+            {user?.role === 'STUDENT' ? (
               <StudentDashboard
                 key="student"
-                courses={courses}
-                achievements={achievements}
                 searchQuery={searchQuery}
                 setAchievement={setAchievement}
               />
             ) : (
               <EducatorDashboard
                 key="educator"
-                courses={courses}
-                setCourses={setCourses}
               />
             )}
           </AnimatePresence>
@@ -242,8 +182,6 @@ export default function OnlineCourseManagementSystem() {
         <AnimatePresence>
           {showNotifications && (
             <NotificationPanel
-              notifications={notifications}
-              setNotifications={setNotifications}
               onClose={() => setShowNotifications(false)}
             />
           )}
@@ -267,5 +205,13 @@ export default function OnlineCourseManagementSystem() {
         </AnimatePresence>
       </div>
     </DndProvider>
+  );
+};
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }
